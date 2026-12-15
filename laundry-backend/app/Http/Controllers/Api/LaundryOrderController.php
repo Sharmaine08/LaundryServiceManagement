@@ -16,7 +16,7 @@ class LaundryOrderController extends Controller
 {
     use ApiResponse;
 
-    // View logged-in customer's orders (newest first)
+    // View logged-in customer's orders
     public function index(Request $request)
     {
         $order = LaundryOrder::with(['laundryService', 'statusHistories'])
