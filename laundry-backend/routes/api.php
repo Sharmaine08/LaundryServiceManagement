@@ -5,6 +5,8 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\LaundryOrderController;
 use App\Http\Controllers\Api\LaundryServiceController;
+use App\Http\Controllers\Api\NotificationController;
+use App\Http\Controllers\Api\OrderStatusController;
 
 // Public authentication routes
 Route::post('/register', [AuthController::class, 'register']);
@@ -23,4 +25,8 @@ Route::get('/orders', [LaundryOrderController::class, 'index']);
 Route::post('/orders', [LaundryOrderController::class, 'store']);
 Route::get('/orders/{id}', [LaundryOrderController::class, 'show']);
 Route::patch('/orders/{id}/cancel', [LaundryOrderController::class, 'cancel']);
+
+// Customer notifications
+Route::get('/notifications', [NotificationController::class, 'index']);
+Route::patch('/notifications/{id}/read', [NotificationController::class, 'markAsRead']);
 });

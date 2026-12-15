@@ -19,7 +19,7 @@ class LaundryOrderController extends Controller
     // View logged-in customer's orders (newest first)
     public function index(Request $request)
     {
-        $orders = LaundryOrder::with(['service', 'statusHistories'])
+        $orders = LaundryOrder::with(['laundryService', 'statusHistories'])
             ->where('user_id', $request->user()->id)
             ->latest()
             ->get();
@@ -70,7 +70,7 @@ class LaundryOrderController extends Controller
             return $order;
         });
 
-        $order->load(['service', 'statusHistories']);
+        $order->load(['laundryService', 'statusHistories']);
 
         return $this->successResponse(
             new LaundryOrderResource($order),
@@ -124,7 +124,7 @@ class LaundryOrderController extends Controller
             ]);
         });
 
-        $order->load(['service', 'statusHistories']);
+        $order->load(['laundryService', 'statusHistories']);
 
         return $this->successResponse(
             new LaundryOrderResource($order),
