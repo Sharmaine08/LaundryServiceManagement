@@ -5,14 +5,42 @@ import { Platform } from 'react-native';
 // Laravel API base URL
 export const API_URL = 'http://10.104.6.253:8000/api';
 
-async function getToken() {
-  if (Platform.OS === 'web') {
+const TOKEN_KEY = 'auth_token';
+
+// Get saved authentication token
+export async function getToken(): Promise<string | null> {
+  try {
+    if (Platform.OS === 'web') {
+      return localStorage.getItem(TOKEN_KEY);
+    }
+
+    return await SecureStore.getItemAsync(TOKEN_KEY);
+  } catch {
     return null;
   }
-
-  return await SecureStore.getItemAsync('auth_token');
 }
 
+// Save authentication token
+export async function saveToken(token: string): Promise<void> {
+  if (Platform.OS === 'web') {
+    localStorage.setItem(TOKEN_KEY, token);
+    return;
+  }
+
+  await SecureStore.setItemAsync(TOKEN_KEY, token);
+}
+
+// Remove authentication token
+export async function removeToken(): Promise<void> {
+  if (Platform.OS === 'web') {
+    localStorage.removeItem(TOKEN_KEY);
+    return;
+  }
+
+  await SecureStore.deleteItemAsync(TOKEN_KEY);
+}
+
+// Main API request function
 export async function apiRequest(
   endpoint: string,
   method: string = 'GET',
@@ -30,23 +58,43 @@ export async function apiRequest(
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
 
-  const data = await response.json();
+  const responseText = await response.text();
+
+  let result: any;
+
+  try {
+    result = responseText ? JSON.parse(responseText) : {};
+  } catch {
+    throw new Error('The server returned an invalid response.');
+  }
 
   if (!response.ok) {
-    throw new Error(data.message || 'Something went wrong.');
+    if (response.status === 422 && result.errors) {
+      const firstError = Object.values(result.errors)
+        .flat()
+        .find((message) => typeof message === 'string');
+
+      throw new Error(
+        firstError ? String(firstError) : 'Please check your information.'
+      );
+    }
+
+    throw new Error(
+      result.message || `Request failed (${response.status}).`
+    );
   }
 
-  return data;
-}
+  // Automatically save token after login or registration
+  if (
+    endpoint === '/login' ||
+    endpoint === '/register'
+  ) {
+    const tokenFromResponse = result.data?.token;
 
-export async function saveToken(token: string) {
-  if (Platform.OS !== 'web') {
-    await SecureStore.setItemAsync('auth_token', token);
+    if (tokenFromResponse) {
+      await saveToken(tokenFromResponse);
+    }
   }
-}
 
-export async function removeToken() {
-  if (Platform.OS !== 'web') {
-    await SecureStore.deleteItemAsync('auth_token');
-  }
+  return result;
 }

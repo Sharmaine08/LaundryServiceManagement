@@ -26,7 +26,12 @@ Route::post('/orders', [LaundryOrderController::class, 'store']);
 Route::get('/orders/{id}', [LaundryOrderController::class, 'show']);
 Route::patch('/orders/{id}/cancel', [LaundryOrderController::class, 'cancel']);
 
+// Staff order management
+Route::get('/staff/orders', [OrderStatusController::class, 'index']);
+Route::patch('/staff/orders/{id}/status', [OrderStatusController::class, 'updateStatus']);
+
 // Customer notifications
 Route::get('/notifications', [NotificationController::class, 'index']);
 Route::patch('/notifications/{id}/read', [NotificationController::class, 'markAsRead']);
+
 });

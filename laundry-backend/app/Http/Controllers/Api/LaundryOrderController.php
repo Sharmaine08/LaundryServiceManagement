@@ -19,12 +19,12 @@ class LaundryOrderController extends Controller
     // View logged-in customer's orders (newest first)
     public function index(Request $request)
     {
-        $orders = LaundryOrder::with(['laundryService', 'statusHistories'])
+        $order = LaundryOrder::with(['laundryService', 'statusHistories'])
             ->where('user_id', $request->user()->id)
             ->latest()
             ->get();
 
-        return LaundryOrderResource::collection($orders);
+        return LaundryOrderResource::collection($order);
     }
 
     // Submit a new laundry order
@@ -82,7 +82,7 @@ class LaundryOrderController extends Controller
     // View a specific order
     public function show(Request $request, $id)
     {
-        $order = LaundryOrder::with(['service', 'statusHistories'])
+        $order = LaundryOrder::with(['laundryService', 'statusHistories'])
             ->where('user_id', $request->user()->id)
             ->find($id);
 
@@ -93,7 +93,6 @@ class LaundryOrderController extends Controller
         return new LaundryOrderResource($order);
     }
 
-    // Cancel an order
     public function cancel(Request $request, $id)
     {
         $order = LaundryOrder::where('user_id', $request->user()->id)
