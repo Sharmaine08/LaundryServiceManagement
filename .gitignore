@@ -1,0 +1,27 @@
+
+# Laravel
+**/.env
+!**/.env.example
+**/vendor/
+**/storage/*.key
+
+# React Native / Expo
+**/node_modules/
+**/.expo/
+**/dist/
+**/web-build/
+
+# Postman local files
+.postman/
+postman/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Windows
+Thumbs.db
+Desktop.ini
+
+# macOS
+.DS_Store
