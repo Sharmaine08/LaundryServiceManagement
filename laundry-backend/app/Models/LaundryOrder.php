@@ -1,12 +1,17 @@
 <?php
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class LaundryOrder extends Model
 {
+    /**
+     * Attributes that can be assigned in bulk.
+     */
     protected $fillable = [
         'order_code',
         'user_id',
@@ -20,6 +25,9 @@ class LaundryOrder extends Model
         'notes',
     ];
 
+    /**
+     * Automatically cast attributes to their proper data types.
+     */
     protected function casts(): array
     {
         return [
@@ -30,21 +38,53 @@ class LaundryOrder extends Model
         ];
     }
 
-    // An order belongs to one customer
+    /**
+     * Get the customer who placed this order.
+     */
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class, 'user_id');
     }
 
-    // An order belongs to one laundry service
+    /**
+     * Get the laundry service associated with this order.
+     */
     public function laundryService(): BelongsTo
     {
-        return $this->belongsTo(LaundryService::class, 'laundry_service_id');
+        return $this->belongsTo(
+            LaundryService::class,
+            'laundry_service_id'
+        );
     }
 
-    // An order can have many status history records
+    /**
+     * Get the status history records for this order.
+     */
     public function statusHistories(): HasMany
     {
-        return $this->hasMany(OrderStatusHistory::class);
+        return $this->hasMany(
+            OrderStatusHistory::class,
+            'laundry_order_id'
+        );
+    }
+
+    /**
+     * Retrieve orders with a specific status.
+     */
+    public function scopeWithStatus(
+        Builder $query,
+        string $status
+    ): Builder {
+        return $query->where('status', $status);
+    }
+
+    /**
+     * Retrieve orders belonging to a specific customer.
+     */
+    public function scopeForCustomer(
+        Builder $query,
+        int $userId
+    ): Builder {
+        return $query->where('user_id', $userId);
     }
 }

@@ -2,13 +2,9 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
-use Database\Factories\UserFactory;
-use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Attributes\Fillable;
-use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
@@ -16,6 +12,9 @@ class User extends Authenticatable
 {
     use HasApiTokens, HasFactory, Notifiable;
 
+    /**
+     * Attributes that can be assigned in bulk.
+     */
     protected $fillable = [
         'name',
         'email',
@@ -23,11 +22,17 @@ class User extends Authenticatable
         'role',
     ];
 
+    /**
+     * Attributes hidden when the model is converted to an array or JSON.
+     */
     protected $hidden = [
         'password',
         'remember_token',
     ];
 
+    /**
+     * Automatically cast attributes to their proper data types.
+     */
     protected function casts(): array
     {
         return [
@@ -36,15 +41,22 @@ class User extends Authenticatable
         ];
     }
 
-    // One user can have many laundry orders
+    /**
+     * Get all laundry orders placed by this user.
+     */
     public function laundryOrders(): HasMany
     {
-        return $this->hasMany(LaundryOrder::class);
+        return $this->hasMany(LaundryOrder::class, 'user_id');
     }
 
-    // One user can update many order statuses
+    /**
+     * Get all order status updates made by this user.
+     */
     public function updatedOrderStatuses(): HasMany
     {
-        return $this->hasMany(OrderStatusHistory::class, 'updated_by');
+        return $this->hasMany(
+            OrderStatusHistory::class,
+            'updated_by'
+        );
     }
 }
