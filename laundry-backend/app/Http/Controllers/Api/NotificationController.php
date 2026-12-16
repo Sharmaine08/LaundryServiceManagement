@@ -8,31 +8,20 @@ use Illuminate\Http\Request;
 
 class NotificationController extends Controller
 {
-    use ApiResponse;
-
-    // Get customer notifications
+    // Get notifications of the logged-in customer
     public function index(Request $request)
     {
-        $notifications = $request->user()
-            ->notifications()
-            ->latest()
-            ->get()
-            ->map(function ($notification) {
-                return [
-                    'id' => $notification->id,
-                    'title' => $notification->data['title'] ?? 'Laundry Order Update',
-                    'message' => $notification->data['message'] ?? '',
-                    'order_id' => $notification->data['order_id'] ?? null,
-                    'status' => $notification->data['status'] ?? null,
-                    'read_at' => $notification->read_at,
-                    'created_at' => $notification->created_at,
-                ];
-            });
+        $user = $request->user();
 
-        return $this->successResponse(
-            $notifications,
-            'Notifications retrieved successfully.'
-        );
+        $notifications = $user->notifications()
+            ->latest()
+            ->get();
+
+        return response()->json([
+            'message' => 'Notifications retrieved successfully.',
+            'unread_count' => $user->unreadNotifications()->count(),
+            'data' => $notifications
+        ]);
     }
 
     // Mark a notification as read
@@ -44,14 +33,15 @@ class NotificationController extends Controller
             ->first();
 
         if (!$notification) {
-            return $this->errorResponse('Notification not found.', 404);
+            return response()->json([
+                'message' => 'Notification not found.'
+            ], 404);
         }
 
         $notification->markAsRead();
 
-        return $this->successResponse(
-            null,
-            'Notification marked as read.'
-        );
+        return response()->json([
+            'message' => 'Notification marked as read successfully.'
+        ]);
     }
 }
