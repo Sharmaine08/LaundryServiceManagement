@@ -3,56 +3,78 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Resources\LaundryOrderResource;
 use App\Models\LaundryOrder;
 use App\Models\LaundryService;
 use App\Models\OrderStatusHistory;
-use App\Http\Resources\LaundryOrderResource;
-use App\Traits\ApiResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class LaundryOrderController extends Controller
 {
-    use ApiResponse;
-
-    // View logged-in customer's orders
+    // Display only the logged-in customer's orders
     public function index(Request $request)
     {
-        $orders = LaundryOrder::with(['service', 'statusHistories'])
+        $orders = LaundryOrder::with([
+            'laundryService',
+            'statusHistories'
+        ])
             ->where('user_id', $request->user()->id)
             ->latest()
             ->get();
 
-        return LaundryOrderResource::collection($orders);
+        return response()->json([
+            'message' => 'Your laundry orders were retrieved successfully.',
+            'data' => LaundryOrderResource::collection($orders)
+        ]);
     }
 
-    // Submit a new laundry order
+    // Create a new laundry order
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'laundry_service_id' => 'required|exists:laundry_services,id',
-            'estimated_weight' => 'nullable|numeric|gt:0',
-            'notes' => 'nullable|string',
+            'laundry_service_id' => [
+                'required',
+                'exists:laundry_services,id'
+            ],
+            'estimated_weight' => [
+                'required',
+                'numeric',
+                'gt:0'
+            ],
+            'notes' => [
+                'nullable',
+                'string',
+                'max:1000'
+            ],
         ]);
 
-        $service = LaundryService::where('is_active', true)
+        // Make sure the selected service is active
+        $service = LaundryService::active()
             ->find($validated['laundry_service_id']);
 
         if (!$service) {
-            return $this->errorResponse(
-                'Selected laundry service is unavailable.',
-                404
-            );
+            return response()->json([
+                'message' => 'The selected laundry service is unavailable.'
+            ], 422);
         }
 
-        $order = DB::transaction(function () use ($request, $validated, $service) {
+        $order = DB::transaction(function () use (
+            $request,
+            $validated,
+            $service
+        ) {
+            // Generate a unique order code
+            do {
+                $orderCode = 'LS-' . Str::upper(Str::random(8));
+            } while (LaundryOrder::where('order_code', $orderCode)->exists());
 
             $order = LaundryOrder::create([
-                'order_code' => 'LND-' . now()->format('YmdHis') . '-' . Str::upper(Str::random(4)),
+                'order_code' => $orderCode,
                 'user_id' => $request->user()->id,
                 'laundry_service_id' => $service->id,
-                'estimated_weight' => $validated['estimated_weight'] ?? null,
+                'estimated_weight' => $validated['estimated_weight'],
                 'price_per_kg' => $service->price_per_kg,
                 'total_price' => null,
                 'order_type' => 'mobile',
@@ -60,75 +82,89 @@ class LaundryOrderController extends Controller
                 'notes' => $validated['notes'] ?? null,
             ]);
 
+            // Record the initial order status
             OrderStatusHistory::create([
                 'laundry_order_id' => $order->id,
-                'updated_by' => $request->user()->id,
+                'updated_by' => null,
                 'status' => 'Pending Drop-off',
-                'remarks' => 'Order submitted by customer.',
+                'remarks' => 'Laundry order submitted by customer.'
             ]);
 
             return $order;
         });
 
-        $order->load(['service', 'statusHistories']);
+        $order->load([
+            'laundryService',
+            'statusHistories'
+        ]);
 
-        return $this->successResponse(
-            new LaundryOrderResource($order),
-            'Laundry order submitted successfully.',
-            201
-        );
+        return response()->json([
+            'message' => 'Laundry order placed successfully.',
+            'data' => new LaundryOrderResource($order)
+        ], 201);
     }
 
-    // View a specific order
+    // Display one order belonging to the logged-in customer
     public function show(Request $request, $id)
     {
-        $order = LaundryOrder::with(['service', 'statusHistories'])
+        $order = LaundryOrder::with([
+            'laundryService',
+            'statusHistories'
+        ])
             ->where('user_id', $request->user()->id)
             ->find($id);
 
         if (!$order) {
-            return $this->errorResponse('Laundry order not found.', 404);
+            return response()->json([
+                'message' => 'Laundry order not found.'
+            ], 404);
         }
 
-        return new LaundryOrderResource($order);
+        return response()->json([
+            'message' => 'Laundry order retrieved successfully.',
+            'data' => new LaundryOrderResource($order)
+        ]);
     }
 
-    // Cancel an order
+    // Cancel an order that has not yet been received at the shop
     public function cancel(Request $request, $id)
     {
         $order = LaundryOrder::where('user_id', $request->user()->id)
             ->find($id);
 
         if (!$order) {
-            return $this->errorResponse('Laundry order not found.', 404);
+            return response()->json([
+                'message' => 'Laundry order not found.'
+            ], 404);
         }
 
         if ($order->status !== 'Pending Drop-off') {
-            return $this->errorResponse(
-                'Only pending orders can be cancelled.',
-                400
-            );
+            return response()->json([
+                'message' => 'Only pending drop-off orders can be cancelled.'
+            ], 422);
         }
 
-        DB::transaction(function () use ($order, $request) {
-
+        DB::transaction(function () use ($order) {
             $order->update([
-                'status' => 'Cancelled',
+                'status' => 'Cancelled'
             ]);
 
             OrderStatusHistory::create([
                 'laundry_order_id' => $order->id,
-                'updated_by' => $request->user()->id,
+                'updated_by' => null,
                 'status' => 'Cancelled',
-                'remarks' => 'Order cancelled by customer.',
+                'remarks' => 'Order cancelled by customer.'
             ]);
         });
 
-        $order->load(['service', 'statusHistories']);
+        $order->load([
+            'laundryService',
+            'statusHistories'
+        ]);
 
-        return $this->successResponse(
-            new LaundryOrderResource($order),
-            'Laundry order cancelled successfully.'
-        );
+        return response()->json([
+            'message' => 'Laundry order cancelled successfully.',
+            'data' => new LaundryOrderResource($order)
+        ]);
     }
 }
